@@ -952,7 +952,10 @@ def test_self_info_uses_installed_identity_fields_and_normalizes_portrait(gatewa
     assert result == module.SelfInfo(
         user_id=42, portrait="portrait", user_name="login", nick_name="nickname"
     )
-    client.get_self_info.assert_awaited_once_with(ReqUInfo.BASIC | ReqUInfo.NICK_NAME)
+    expected_req = ReqUInfo.BASIC | getattr(
+        ReqUInfo, "NICK_NAME", getattr(ReqUInfo, "NICK_NAME_NEW", ReqUInfo.ALL)
+    )
+    client.get_self_info.assert_awaited_once_with(expected_req)
     with pytest.raises(dcs.FrozenInstanceError):
         result.user_id = 100
 

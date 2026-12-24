@@ -37,6 +37,10 @@ _IMAGE_HEADERS = {"Referer": "https://tieba.baidu.com/"}
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _IMAGE_HOST_SUFFIXES = ("baidu.com", "bdimg.com", "bdstatic.com", "baidupcs.com")
 """Image CDNs Tieba serves post images and video covers from."""
+# aiotieba 4.8 exposes ReqUInfo.NICK_NAME; 4.9 splits it into NICK_NAME_NEW / NICK_NAME_OLD.
+_SELF_INFO_REQUIRE = ReqUInfo.BASIC | getattr(
+    ReqUInfo, "NICK_NAME", getattr(ReqUInfo, "NICK_NAME_NEW", ReqUInfo.ALL)
+)
 
 
 def _is_allowed_image_url(url: str) -> bool:
@@ -337,9 +341,7 @@ class TiebaGateway:
             TiebaActionError: Login fails or the response has no valid identity.
         """
         try:
-            user = await self._request(
-                "get_self_info", ReqUInfo.BASIC | ReqUInfo.NICK_NAME
-            )
+            user = await self._request("get_self_info", _SELF_INFO_REQUIRE)
         except TiebaActionError:
             raise TiebaActionError("无法获取有效的贴吧账号信息") from None
         user_id = getattr(user, "user_id", 0)
