@@ -188,7 +188,9 @@ def test_parse_code_fence_and_surrounding_text():
 
 
 def test_parse_skips_non_json_braces_before_object():
-    raw = '思考 {不是json} 然后 {"violation": false, "confidence": 0.9, "reason": "正常"}'
+    raw = (
+        '思考 {不是json} 然后 {"violation": false, "confidence": 0.9, "reason": "正常"}'
+    )
     verdict = parse_verdict(raw)
     assert verdict.violation is False
     assert verdict.reason == "正常"
@@ -228,8 +230,7 @@ def test_parse_rejects_self_corrected_verdicts():
 
 def test_parse_ignores_extra_json_without_violation_key():
     raw = (
-        '{"note": "scratch"}\n'
-        '{"violation": true, "confidence": 0.8, "reason": "广告"}'
+        '{"note": "scratch"}\n{"violation": true, "confidence": 0.8, "reason": "广告"}'
     )
     assert parse_verdict(raw).violation is True
 
@@ -248,10 +249,45 @@ def test_parse_tolerates_huge_int_ban_days():
 
 
 def test_parse_tolerates_deeply_nested_json():
-    # json.loads raises RecursionError past the decoder depth limit.
-    nested = '{"violation": true, "confidence": 0.9, "x":' + "[" * 3000 + "]" * 3000 + "}"
+    # Reject deeply nested JSON deterministically across Python versions.
+    nested = (
+        '{"violation": true, "confidence": 0.9, "x":' + "[" * 3000 + "]" * 3000 + "}"
+    )
     with pytest.raises(JudgeError):
         parse_verdict(nested)
+
+
+def test_parse_enforces_exact_json_depth_limit():
+    # Depth 64 (1 outer object + 63 nested arrays) is accepted; 65 is rejected.
+    at_limit = '{"violation": true, "confidence": 0.9, "x":' + "[" * 63 + "]" * 63 + "}"
+    over_limit = (
+        '{"violation": true, "confidence": 0.9, "x":' + "[" * 64 + "]" * 64 + "}"
+    )
+    assert parse_verdict(at_limit).violation is True
+    with pytest.raises(JudgeError):
+        parse_verdict(over_limit)
+
+
+def test_parse_ignores_brackets_inside_strings_and_handles_escaped_backslashes():
+    # Many brackets inside a string value do not count toward JSON depth.
+    in_string = (
+        '{"violation": true, "confidence": 0.9, "reason": "'
+        + "[" * 100
+        + "]" * 100
+        + '"}'
+    )
+    assert parse_verdict(in_string).violation is True
+
+    # An escaped backslash right before a closing quote must close the string
+    # so subsequent deep nesting is still detected and rejected.
+    escaped_then_deep = (
+        '{"violation": true, "confidence": 0.9, "reason": "\\\\", "x": '
+        + "[" * 64
+        + "]" * 64
+        + "}"
+    )
+    with pytest.raises(JudgeError):
+        parse_verdict(escaped_then_deep)
 
 
 @pytest.mark.parametrize("value", ['"false"', '"true"', "0", "1", "null"])

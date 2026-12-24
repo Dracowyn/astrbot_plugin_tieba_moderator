@@ -142,7 +142,11 @@ class LlmJudge:
             )
 
         if not provider_id:
-            provider = self._context.get_using_provider()
+            get_async = getattr(self._context, "get_using_provider_async", None)
+            if callable(get_async):
+                provider = await get_async()
+            else:
+                provider = self._context.get_using_provider()
             if provider is None:
                 raise JudgeError("没有配置审核用的模型提供商，也没有默认对话模型")
             provider_id = provider.meta().id

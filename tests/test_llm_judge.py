@@ -369,7 +369,12 @@ async def test_live_rules_models_and_explicit_round_snapshot(monkeypatch):
     await judge.judge_with_rules(make_item(), [], "临时规则")
     await judge.judge_with_rules(make_item(), [], " ")
     assert [call["chat_provider_id"] for call in ctx.calls] == [
-        "vision", "vision", "new-model", "vision", "new-model", "new-model"
+        "vision",
+        "vision",
+        "new-model",
+        "vision",
+        "new-model",
+        "new-model",
     ]
     assert "新吧规" in ctx.calls[2]["system_prompt"]
     assert ctx.calls[0]["system_prompt"] is ctx.calls[3]["system_prompt"]
@@ -385,9 +390,7 @@ async def test_live_image_limits_and_timeout_keep_round_override():
     original = judge._settings.snapshot()
     changed = replace(
         original,
-        global_=replace(
-            original.global_, max_images=1, judge_timeout_seconds=0.01
-        ),
+        global_=replace(original.global_, max_images=1, judge_timeout_seconds=0.01),
     )
     judge._settings.snapshot.return_value = changed
     item = make_item(("one", "two"))
@@ -403,3 +406,40 @@ async def test_live_image_limits_and_timeout_keep_round_override():
     )
     ctx.delay = 0
     await judge(item, [])
+
+
+@pytest.mark.asyncio
+async def test_judge_prefers_async_using_provider():
+    async_calls = []
+    provider = SimpleNamespace(meta=lambda: SimpleNamespace(id="async-default"))
+
+    class AsyncContext(FakeContext):
+        async def get_using_provider_async(self, umo=None):
+            async_calls.append(umo)
+            return provider
+
+        def get_using_provider(self, umo=None):
+            raise AssertionError("sync get_using_provider should not be called")
+
+    ctx = AsyncContext(result=response(GOOD_JSON))
+    judge = make_judge(ctx, provider_id="")
+
+    verdict = await judge(make_item(), [])
+
+    assert verdict.violation is True
+    assert async_calls == [None]
+    assert ctx.calls[0]["chat_provider_id"] == "async-default"
+
+
+@pytest.mark.asyncio
+async def test_judge_raises_when_async_using_provider_is_missing():
+    class EmptyAsyncContext(FakeContext):
+        async def get_using_provider_async(self, umo=None):
+            return None
+
+    ctx = EmptyAsyncContext(result=response(GOOD_JSON))
+    judge = make_judge(ctx, provider_id="")
+
+    with pytest.raises(JudgeError, match="默认对话模型"):
+        await judge(make_item(), [])
+    assert ctx.calls == []

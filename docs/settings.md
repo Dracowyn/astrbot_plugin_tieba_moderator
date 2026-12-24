@@ -172,7 +172,7 @@ AccountDTO   = {"id", "name", "has_credentials": true, "forums": [fname...], "cr
 - **`effective.whitelist` 是并集**：`ForumDTO.effective` 是解析后的 `ForumOptions`，其中 `whitelist` 已经并入全局白名单，前端不要把它当成可在本吧单独编辑的列表（编辑请用 `ForumDraftDTO.whitelist`）。
 - **本吧 `sessions` ≤ 20 条**：与全局推送会话同一个上限。
 - **吧名以「吧」结尾的提示由前端负责**：后端按原样保存，不拒绝、不自动改写。
-- **`modalities == []` 视为支持图片**：与 AstrBot 自身的判断一致（`astrbot/core/astr_main_agent.py:1372-1376`），空列表是历史配置的「未设置」状态。
+- **`modalities == []` 视为支持图片**：与 AstrBot 自身的判断一致（`astrbot/core/provider/capabilities.py`），空列表是历史配置的「未设置」状态。
 - **`/tb bind` 的会话字符串与 Web 接口同一套字符规则**：1–512 字符，拒绝 C0/C1 控制字符、零宽字符与 bidi 覆盖字符。
 
 ## 5. 前端（`views/moderator/`）

@@ -555,9 +555,10 @@ def provider_rows(context: Any) -> list[tuple[str, str, bool | None]]:
     """Describe AstrBot's chat providers for ``GET providers``.
 
     ``supports_image`` comes from ``provider_config["modalities"]``
-    (astrbot/core/astr_main_agent.py:1372-1376). An empty list is treated as
+    (``astrbot/core/provider/capabilities.py``). An empty list is treated as
     "not configured" there and means every modality is allowed, so it maps to
-    True; a missing or malformed value maps to None.
+    True; unlike ``capabilities.py``, a missing or malformed value stays None
+    (unknown) here so the UI does not falsely warn on incomplete metadata.
 
     Args:
         context: The AstrBot star context.

@@ -26,6 +26,8 @@ MAX_TITLE_CHARS = 200
 MAX_NICK_CHARS = 64
 MAX_CATEGORY_CHARS = 20
 MAX_REASON_CHARS = 200
+MAX_JSON_DEPTH = 64
+"""Maximum container nesting depth accepted in decoded verdict JSON."""
 
 FAILED_CATEGORY = "审查失败"
 """Category of the placeholder case created when automatic review gives up."""
@@ -229,6 +231,30 @@ def _balanced_objects(raw: str) -> list[str]:
     return found
 
 
+def _exceeds_json_depth(text: str, max_depth: int = MAX_JSON_DEPTH) -> bool:
+    """Return True when JSON container nesting exceeds ``max_depth``."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch in "{[":
+            depth += 1
+            if depth > max_depth:
+                return True
+        elif ch in "}]":
+            depth = max(0, depth - 1)
+    return False
+
+
 def _parse_object(text: str) -> dict | None:
     """Decode one candidate into a dict, tolerating malformed or deep input.
 
@@ -236,8 +262,11 @@ def _parse_object(text: str) -> dict | None:
         text: A balanced-brace slice of the model output.
 
     Returns:
-        The decoded dict, or None when the slice is not valid JSON.
+        The decoded dict, or None when the slice is not valid JSON or exceeds
+        ``MAX_JSON_DEPTH``.
     """
+    if _exceeds_json_depth(text):
+        return None
     try:
         candidate = json.loads(text)
     except (ValueError, RecursionError):
